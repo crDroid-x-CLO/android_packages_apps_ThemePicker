@@ -74,7 +74,6 @@ import com.android.wallpaper.picker.customization.ui.viewmodel.CustomizationOpti
 import com.android.wallpaper.picker.customization.ui.viewmodel.CustomizationPickerViewModel2
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
-import com.google.android.material.snackbar.Snackbar
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineName
@@ -382,7 +381,13 @@ constructor(private val defaultCustomizationOptionsBinder: DefaultCustomizationO
                     launch {
                         var disposableHandle: DisposableHandle? = null
                         if (BaseFlags.get(view.context).isExtendibleThemeManager()) {
-                            optionsViewModel.appIconPickerViewModel.iconStyleAndShapeSummary
+                            combine(
+                                    optionsViewModel.appIconPickerViewModel
+                                        .iconStyleAndShapeSummary,
+                                    colorUpdateViewModel.systemColorsUpdated,
+                                ) { summary, _ ->
+                                    summary
+                                }
                                 .collect { summary ->
                                     disposableHandle?.dispose()
                                     optionAppIcons?.let { view ->
@@ -406,15 +411,21 @@ constructor(private val defaultCustomizationOptionsBinder: DefaultCustomizationO
                         } else {
                             val previewIconPackageName =
                                 view.context.resources.getString(R.string.camera_package)
-                            val appIconDrawable =
-                                ShapeIconViewBinder.loadAppIcon(
-                                    view.context,
-                                    previewIconPackageName,
-                                )
-                            optionsViewModel.appIconPickerViewModel.shapeAndThemedIconSummary
+                            combine(
+                                    optionsViewModel.appIconPickerViewModel
+                                        .shapeAndThemedIconSummary,
+                                    colorUpdateViewModel.systemColorsUpdated,
+                                ) { summary, _ ->
+                                    summary
+                                }
                                 .collect { summary ->
                                     disposableHandle?.dispose()
                                     summary.iconShape?.let {
+                                        val appIconDrawable =
+                                            ShapeIconViewBinder.loadAppIcon(
+                                                view.context,
+                                                previewIconPackageName,
+                                            )
                                         disposableHandle =
                                             optionAppIconsIcon?.let { it1 ->
                                                 ShapeIconViewBinder
@@ -876,23 +887,6 @@ constructor(private val defaultCustomizationOptionsBinder: DefaultCustomizationO
                                     clockStyle,
                                 )
                         }
-                }
-
-                launch {
-                    clockPickerViewModel.showClockFacePresetGroupIndexUpdateToast.collect {
-                        presetGroupIndex ->
-                        val clockStyle: String =
-                            rootView.resources.getString(
-                                if (presetGroupIndex == 0) R.string.clock_style_round
-                                else R.string.clock_style_sharp
-                            )
-                        val toastMessage: String =
-                            rootView.resources.getString(
-                                R.string.clock_style_update_toast,
-                                clockStyle,
-                            )
-                        Snackbar.make(rootView, toastMessage, Snackbar.LENGTH_SHORT).show()
-                    }
                 }
             }
         }
